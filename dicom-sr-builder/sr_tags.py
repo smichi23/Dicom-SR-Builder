@@ -1,0 +1,123 @@
+import pydicom
+
+SR_TYPING = [
+    "CONTAINER",
+    "TEXT",
+    "CODE",
+    "NUM",
+    "PNAME",
+    "DATE",
+    "TIME",
+    "DATETIME",
+    "UIDREF",
+    "IMAGE",
+    "WAVEFORM",
+    "COMPOSITE",
+    "SCOORD",
+    "TCOORD"]
+
+
+def ValueType(value_type: str):
+    assert value_type in SR_TYPING
+    return pydicom.DataElement((0x3004, 0x0001), "CS", value_type)
+
+
+def TextValue(text_value: str):
+    return pydicom.DataElement((0x0040, 0xa040), "UT", text_value)
+
+
+def PersonName(person_name: str):
+    return pydicom.DataElement((0x0040, 0xa123), "PN", person_name)
+
+
+def ContinuityOfContent(contunuity_of_content):
+    return pydicom.DataElement((0x0040, 0xa050), "CS", contunuity_of_content)
+
+
+def NumericValue(num_value: float):
+    return pydicom.DataElement((0x0040, 0xa30a), "DS", num_value)
+
+
+def CodeValue(code_value: str):
+    return pydicom.DataElement((0x0008, 0x0100), "SH", code_value)
+
+
+def CodeMeaning(code_meaning):
+    return pydicom.DataElement((0x0008, 0x0104), "LS", code_meaning)
+
+
+def CodingSchemeDesignator(code_scheme_designator):
+    return pydicom.DataElement((0x0008, 0x0102), "SH", code_scheme_designator)
+
+
+def ConceptCodeSequence(code_value, code_meaning, coding_scheme_designator):
+    dataset = pydicom.Dataset()
+    dataset.add(CodeValue(code_value))
+    dataset.add(CodeMeaning(code_meaning))
+    dataset.add(CodingSchemeDesignator(coding_scheme_designator))
+
+    return pydicom.DataElement((0x0040, 0xa168), "SQ", [dataset])
+
+
+def ConceptNameCodeSequence(code_value, code_meaning, coding_scheme_designator):
+    dataset = pydicom.Dataset()
+    dataset.add(CodeValue(code_value))
+    dataset.add(CodeMeaning(code_meaning))
+    dataset.add(CodingSchemeDesignator(coding_scheme_designator))
+
+    return pydicom.DataElement((0x0040, 0xa043), "SQ", [dataset])
+
+
+def RelationshipType(relationship_type):
+    return pydicom.DataElement((0x0040, 0xa010), "CS", relationship_type)
+
+
+def ContentSequence(content_sequence_dict):
+    dataset = pydicom.Dataset()
+    dataset.add(RelationshipType(content_sequence_dict["RelationshipType"]))
+    dataset.add(ConceptNameCodeSequence(content_sequence_dict["ConceptNameCodeSequence"]["CodeValue"],
+                                        content_sequence_dict["ConceptNameCodeSequence"]["CodeMeaning"],
+                                        content_sequence_dict["ConceptNameCodeSequence"]["CodeSchemeDesignator"]))
+    dataset.add(ValueType(content_sequence_dict["ValueType"]))
+    value_type = content_sequence_dict["ValueType"]
+    value = content_sequence_dict["Value"]
+    if value_type == "TEXT":
+        dataset.add(TextValue(value))
+    elif value_type == "CODE":
+        dataset.add(ConceptCodeSequence(content_sequence_dict["ConceptCodeSequence"]["CodeValue"],
+                                        content_sequence_dict["ConceptCodeSequence"]["CodeMeaning"],
+                                        content_sequence_dict["ConceptCodeSequence"]["CodeSchemeDesignator"]))
+        if "Value" in content_sequence_dict.keys():
+            for content_sequence in content_sequence_dict["Value"]:
+                try:
+                    dataset.ReferencedDoseSequence += [ContentSequence(content_sequence)]
+
+                except AttributeError:
+                    dataset.add(pydicom.DataElement((0x0040, 0xa730), "SQ", ContentSequence(content_sequence)))
+
+    elif value_type == "NUM":
+        dataset.add(NumericValue(value))
+    elif value_type == "PNAME":
+        dataset.add(PersonName(value))
+    elif value_type == "DATE":
+        pass
+    elif value_type == "DATETIME":
+        pass
+    elif value_type == "UIDREF":
+        pass
+    elif value_type == "IMAGE":
+        pass
+    elif value_type == "COMPOSITE":
+        pass
+    elif value_type == "SCOORD":
+        pass
+    elif value_type == "TCOORD":
+        pass
+    elif value_type == "CONTAINER":
+        dataset.add(ContinuityOfContent(content_sequence_dict["ContinuityOfContent"]))
+        for content_sequence in content_sequence_dict["Value"]:
+            try:
+                dataset.ReferencedDoseSequence += [ContentSequence(content_sequence)]
+
+            except AttributeError:
+                dataset.add(pydicom.DataElement((0x0040, 0xa730), "SQ", ContentSequence(content_sequence)))
