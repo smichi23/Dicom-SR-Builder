@@ -1,12 +1,11 @@
 from datetime import datetime
-from typing import Any
 
 import grpm_uid
 import pydicom
 from pydicom.dataset import FileMetaDataset
 from pydicom.filebase import DicomBytesIO
 from pydicom.uid import PYDICOM_IMPLEMENTATION_UID
-from sr_tags import *
+from dicom_sr_builder.sr_tags import ContentSequence, SR_TYPING, ReferencedInstanceSequence, ConceptNameCodeSequence
 
 
 class SRBuilder:
@@ -73,34 +72,32 @@ class SRBuilder:
         """
 
     @staticmethod
-    def _is_code_sequence_valid(concept_name_code_sequence):
+    def is_code_sequence_valid(concept_name_code_sequence):
         try:
             if type(concept_name_code_sequence) != dict:
                 print(f"{concept_name_code_sequence} should be a dict with the following keys: CodeValue,"
                       f"CodeMeaning and CodingSchemeDesignator")
                 raise ValueError
 
-            if concept_name_code_sequence["CodeValue"] not in SR_TYPING:
-                print(f"{concept_name_code_sequence} CodeValue should be in {SR_TYPING}")
+            if concept_name_code_sequence["CodeValue"] == str(int(concept_name_code_sequence["CodeValue"])):
+                print(f"{concept_name_code_sequence} CodeValue should be a int in str")
                 raise ValueError
 
-            if type(concept_name_code_sequence["CodeMeaning"]) not str:
+            if type(concept_name_code_sequence["CodeMeaning"]) is not str:
                 print(f"{concept_name_code_sequence} CodeMeaning should be a string")
                 raise ValueError
 
-            if type(concept_name_code_sequence["CodingSchemeDesignator"]) not str:
+            if type(concept_name_code_sequence["CodingSchemeDesignator"]) is not str:
                 print(f"{concept_name_code_sequence} CodingSchemeDesignator should be a string")
 
                 raise ValueError
 
             return True
-        except ValueError, KeyError:
+        except (ValueError, KeyError, TypeError):
             return False
 
-
-
-    @staticmethod
-    def is_content_sequence_valid(content_sequence, first_level = True):
+    @classmethod
+    def is_content_sequence_valid(cls, content_sequence, first_level=True):
         try:
             if first_level:
                 if content_sequence["ValueType"] != "CONTAINER":
@@ -110,16 +107,17 @@ class SRBuilder:
                     print("First level ContinuityOfContent should be SEPERATE or CONTINUOUS")
                     raise ValueError
             else:
-                if type(content_sequence["RelationshipType"]) != str:
+                if type(content_sequence["RelationshipType"]) is not str:
                     print(f"{content_sequence} RelationshipType should be a string")
                     raise ValueError
 
                 if content_sequence["ValueType"] not in SR_TYPING:
-                    print(f"{concept_name_code_sequence} CodeValue should be in {SR_TYPING}")
+                    print(f"{content_sequence} CodeValue should be in {SR_TYPING}")
                     raise ValueError
 
+                value_type = content_sequence["ValueType"]
                 if value_type == "TEXT":
-                    if type(content_sequence["Value"]) != str:
+                    if type(content_sequence["Value"]) is not str:
                         print(f"{content_sequence} Value should be a string")
                         raise ValueError
 
@@ -127,16 +125,16 @@ class SRBuilder:
                     if content_sequence["ContinuityOfContent"] not in ["SEPERATE", "CONTINUOUS"]:
                         print(f"{content_sequence} ContinuityOfContent should be SEPERATE or CONTINUOUS")
                         raise ValueError
-                    if type(content_sequence["Value"]) != list:
+                    if type(content_sequence["Value"]) is not list:
                         print(f"{content_sequence} Value should be a CONTAINER (list)")
                         raise ValueError
 
                     for container in content_sequence["Value"]:
-                        if not is_content_sequence_valid(container, false):
+                        if not cls.is_content_sequence_valid(container, False):
                             return False
 
                 elif value_type == "CODE":
-                    if not _is_code_sequence_valid(content_sequence["ConceptCodeSequence"]):
+                    if not cls.is_code_sequence_valid(content_sequence["ConceptCodeSequence"]):
                         return False
 
                     if "Value" in content_sequence.keys():
@@ -145,13 +143,13 @@ class SRBuilder:
                             raise ValueError
 
                         for container in content_sequence["Value"]:
-                            if not is_content_sequence_valid(container, false):
+                            if not cls.is_content_sequence_valid(container, False):
                                 return False
 
                 elif value_type == "NUM":
-                    dataset.add(NumericValue(value))
+                    pass
                 elif value_type == "PNAME":
-                    dataset.add(PersonName(value))
+                    pass
                 elif value_type == "DATE":
                     pass
                 elif value_type == "DATETIME":
@@ -167,12 +165,11 @@ class SRBuilder:
                 elif value_type == "TCOORD":
                     pass
 
-
-            if not _is_code_sequence_valid(content_sequence["ConceptNameCodeSequence"]):
+            if not cls.is_code_sequence_valid(content_sequence["ConceptNameCodeSequence"]):
                 return False
 
-        except KeyError, ValueError:
-            return
+        except (KeyError, ValueError):
+            return True
 
     def build(self) -> None:
         """
@@ -303,7 +300,7 @@ class SRBuilder:
         self.dicom_sr.InstanceCreationDate = current_date.strftime('%Y%m%d')
         self.dicom_sr.InstanceCreationTime = current_date.strftime('%H%M%S.%f')  # long format with micro seconds
         if self.sr_target_file_path is not None:
-            ref_dicom = pyddicom.dcmread(sr_target_file_path)
+            ref_dicom = pydicom.dcmread(self.sr_target_file_path)
             self.dicom_sr.add(ReferencedInstanceSequence(ref_dicom.SOPClassUID, ref_dicom.SOPInstanceUID,
                                                          self.purpose_of_reference_code["CodeValue"],
                                                          self.purpose_of_reference_code["CodeMeaning"],
@@ -318,5 +315,6 @@ class SRBuilder:
         self.dicom_sr.ContinuityOfContent = self.content_sequence["ContinuityOfContent"]
         self.dicom_sr.add(ConceptNameCodeSequence(self.content_sequence["ConceptNameCodeSequence"]["CodeValue"],
                                                   self.content_sequence["ConceptNameCodeSequence"]["CodeMeaning"],
-                                                  self.content_sequence["ConceptNameCodeSequence"]["CodingSchemeDesignator"]))
+                                                  self.content_sequence["ConceptNameCodeSequence"][
+                                                      "CodingSchemeDesignator"]))
         self.add(ContentSequence(self.content_sequence["Value"]))
