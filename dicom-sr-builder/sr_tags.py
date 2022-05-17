@@ -121,3 +121,30 @@ def ContentSequence(content_sequence_dict):
 
             except AttributeError:
                 dataset.add(pydicom.DataElement((0x0040, 0xa730), "SQ", ContentSequence(content_sequence)))
+
+
+def PurposeOfReferenceCodeSequence(code_value, code_meaning, coding_scheme_designator):
+    dataset = pydicom.Dataset()
+    dataset.add(CodeValue(code_value))
+    dataset.add(CodeMeaning(code_meaning))
+    dataset.add(CodingSchemeDesignator(coding_scheme_designator))
+
+    return pydicom.DataElement((0x0040, 0xa170), "SQ", [dataset])
+
+
+def ReferencedSOPClassUID(referenced_sop_class_uid):
+    return pydicom.DataElement((0x0008, 0x1150), "UI", referenced_sop_class_uid)
+
+
+def ReferencedSOPInstanceUID(referenced_sop_Instance_uid):
+    return pydicom.DataElement((0x0008, 0x1155), "UI", referenced_sop_Instance_uid)
+
+
+def ReferencedInstanceSequence(referenced_sop_class_uid, referenced_sop_instance_uid, code_value, code_meaning,
+                               coding_scheme_designator):
+    dataset = pydicom.Dataset()
+    dataset.add(ReferencedSOPInstanceUID(referenced_sop_instance_uid))
+    dataset.add(ReferencedSOPClassUID(referenced_sop_class_uid))
+    dataset.add(PurposeOfReferenceCodeSequence(code_value, code_meaning, coding_scheme_designator))
+
+    return pydicom.DataElement((0x0008, 0x114a), "SQ", [dataset])

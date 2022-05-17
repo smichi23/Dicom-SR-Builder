@@ -1,16 +1,12 @@
-import math
 from datetime import datetime
-from typing import Any, Tuple, List
+from typing import Any
 
-# import grpm_uid
-import numpy as np
+import grpm_uid
 import pydicom
 from pydicom.dataset import FileMetaDataset
 from pydicom.filebase import DicomBytesIO
 from pydicom.uid import PYDICOM_IMPLEMENTATION_UID
-from pydicom.multival import MultiValue
-from pydicom.valuerep import IS
-from pydicom.tag import Tag
+from sr_tags import *
 
 
 class SRBuilder:
@@ -22,15 +18,7 @@ class SRBuilder:
     with the method build, and finally, save it to a file with the method save_rt_dose_to.
     """
 
-    def __init__(self, bits_allocated: int = 16, dose_grid_scaling: float = 1.0,
-                 dose_summation_type: str = "PLAN",
-                 dose_type: str = "PHYSICAL",
-                 dose_units: str = "GY",
-                 image_orientation_patient: str = r'1\0\0\0\1\0',
-                 image_position_patient: str = r'0\0\0',
-                 dose_comment: str = "",
-                 patient_orientation: str = "",
-                 software: str = ""):
+    def __init__(self, sr_target_file_path=None, purpose_of_reference_code: dict = None):
         """
         The default values selected here used to store the total physical dose (in Gy) delivered for an
         entire treatment. The right left top corner of the dose map is centered on and aligned on the
@@ -47,58 +35,29 @@ class SRBuilder:
         :param patient_orientation: ['P', 'F'], ['L', 'P'] or ['L', 'F']
         :param software: any string
         """
-        self.dose_summation_type = dose_summation_type
-        self.dose_type = dose_type
-        self.dose_units = dose_units
-        self.image_orientation_patient = image_orientation_patient
-        self.image_position_patient = image_position_patient
-        self.dose_comment = dose_comment
-        self.patient_orientation = patient_orientation
-        self.software = software
-        self.dose_grid_scaling = dose_grid_scaling
-        self.bits_allocated = bits_allocated
 
-        # Those attributes will be generated automatically
-
-        self.slice_thickness = None
-        self.pixel_spacing = None
-        self.nbr_of_rows = None
-        self.nbr_of_columns = None
-        self.nbr_of_frames = None
-        self.grid_frame_off_set = None
-        self.pixel_data = None
-
-        self.rt_dose = None
+        self.sr_target_file_path = sr_target_file_path
+        if self.sr_target_file_path is not None:
+            assert purpose_of_reference_code is not None
+        self.purpose_of_reference_code = purpose_of_reference_code
+        self.dicom_sr = None
+        self.content_sequence = None
 
     def save_sr_to(self, saving_path: str) -> None:
         """
         This method simply saves the actual state of the
-        pydicom object stored in the attribute self.rt_dose
+        pydicom object stored in the attribute self.dicom_sr
         at the specified saving path. If the file already exists,
         it will be overwritten.
 
         :param saving_path: path to save to
         """
-        if self.rt_dose is not None:
-            self.rt_dose.save_as(saving_path)
+        if self.dicom_sr is not None:
+            self.dicom_sr.save_as(saving_path)
         else:
             print("need log")
 
-    def modify_rt_dose(self, attribute: str, value: Any) -> None:
-        """
-        This method simply changes the value associated to a DICOM tag.
-        Equivalent to doing pydicom_file_dataset.attribute = value.
-
-        :param attribute: The pydicom attribute you want to change.
-        :param value: The value to set for the given attribute
-        """
-        if self.rt_dose is not None:
-            setattr(self.rt_dose, attribute, value)
-        else:
-            print("need log")
-
-    def add_dose_grid(self, dose_grid: np.ndarray, voxel_size: Tuple or List, axis_z_y_x: bool = True,
-                      convert_to_int: bool = False) -> None:
+    def add_content_sequence(self, content_sequence) -> None:
         """
         This method allow the user to specify the 3D dose grid before building the RTDOSE. If the argument
         axis_z_y_x is set to false, this method will simply swap the axes in order to have a matrix of (z, y, x).
@@ -112,50 +71,108 @@ class SRBuilder:
         :param voxel_size: voxel size in mm (x, y, z) or [x, y, z] format
         :return:
         """
-        if axis_z_y_x is False:
-            dose_grid = np.swapaxes(dose_grid, 0, 2)
 
-        value_type = np.uint16
-        if self.bits_allocated == 8:
-            value_type = np.uint8
-        elif self.bits_allocated == 16:
-            value_type = np.uint16
-        elif self.bits_allocated == 32:
-            value_type = np.uint32
-        elif self.bits_allocated == 64:
-            value_type = np.uint64
-        elif self.bits_allocated == 128:
-            value_type = np.uint8
+    @staticmethod
+    def _is_code_sequence_valid(concept_name_code_sequence):
+        try:
+            if type(concept_name_code_sequence) != dict:
+                print(f"{concept_name_code_sequence} should be a dict with the following keys: CodeValue,"
+                      f"CodeMeaning and CodingSchemeDesignator")
+                raise ValueError
 
-        if convert_to_int:
-            conversion_factor = 10 ** (math.floor(np.log10(np.ma.masked_where(dose_grid == 0.0, dose_grid).min())))
-            if conversion_factor >= 1.0:
-                conversion_factor = 1.0
-            self.dose_grid_scaling = self.dose_grid_scaling * conversion_factor
-            dose_grid = (dose_grid / conversion_factor).astype(dtype=value_type)
-        else:
-            if dose_grid.dtype != value_type:
-                print("log warning")
-                dose_grid = dose_grid.astype(dtype=value_type)
+            if concept_name_code_sequence["CodeValue"] not in SR_TYPING:
+                print(f"{concept_name_code_sequence} CodeValue should be in {SR_TYPING}")
+                raise ValueError
 
-        dimensions = dose_grid.shape
-        self.pixel_data = dose_grid
-        self.slice_thickness = voxel_size[2]
-        self.pixel_spacing = f'{voxel_size[1]}\\{voxel_size[0]}'
-        self.nbr_of_rows = dimensions[1]
-        self.nbr_of_columns = dimensions[2]
-        self.nbr_of_frames = dimensions[0]
-        self._generate_offset_vector(dimensions[0])
+            if type(concept_name_code_sequence["CodeMeaning"]) not str:
+                print(f"{concept_name_code_sequence} CodeMeaning should be a string")
+                raise ValueError
 
-    def _generate_offset_vector(self, nbr_of_frames: int):
-        """
-        This method simply generates the offset vector, which is in most cases a
-        vector of [1, 2, 3, 4, ..., nbr_of_frame]
-        :param nbr_of_frames:
-        :return:
-        """
-        offset_vector = np.arange(0, nbr_of_frames)
-        self.grid_frame_off_set = MultiValue(IS, offset_vector)
+            if type(concept_name_code_sequence["CodingSchemeDesignator"]) not str:
+                print(f"{concept_name_code_sequence} CodingSchemeDesignator should be a string")
+
+                raise ValueError
+
+            return True
+        except ValueError, KeyError:
+            return False
+
+
+
+    @staticmethod
+    def is_content_sequence_valid(content_sequence, first_level = True):
+        try:
+            if first_level:
+                if content_sequence["ValueType"] != "CONTAINER":
+                    print("First level ValueType should be CONTAINER")
+                    raise ValueError
+                if content_sequence["ContinuityOfContent"] not in ["SEPERATE", "CONTINUOUS"]:
+                    print("First level ContinuityOfContent should be SEPERATE or CONTINUOUS")
+                    raise ValueError
+            else:
+                if type(content_sequence["RelationshipType"]) != str:
+                    print(f"{content_sequence} RelationshipType should be a string")
+                    raise ValueError
+
+                if content_sequence["ValueType"] not in SR_TYPING:
+                    print(f"{concept_name_code_sequence} CodeValue should be in {SR_TYPING}")
+                    raise ValueError
+
+                if value_type == "TEXT":
+                    if type(content_sequence["Value"]) != str:
+                        print(f"{content_sequence} Value should be a string")
+                        raise ValueError
+
+                elif value_type == "CONTAINER":
+                    if content_sequence["ContinuityOfContent"] not in ["SEPERATE", "CONTINUOUS"]:
+                        print(f"{content_sequence} ContinuityOfContent should be SEPERATE or CONTINUOUS")
+                        raise ValueError
+                    if type(content_sequence["Value"]) != list:
+                        print(f"{content_sequence} Value should be a CONTAINER (list)")
+                        raise ValueError
+
+                    for container in content_sequence["Value"]:
+                        if not is_content_sequence_valid(container, false):
+                            return False
+
+                elif value_type == "CODE":
+                    if not _is_code_sequence_valid(content_sequence["ConceptCodeSequence"]):
+                        return False
+
+                    if "Value" in content_sequence.keys():
+                        if type(content_sequence["Value"]) != list:
+                            print(f"{content_sequence} Value should be a CONTAINER or a Code (list)")
+                            raise ValueError
+
+                        for container in content_sequence["Value"]:
+                            if not is_content_sequence_valid(container, false):
+                                return False
+
+                elif value_type == "NUM":
+                    dataset.add(NumericValue(value))
+                elif value_type == "PNAME":
+                    dataset.add(PersonName(value))
+                elif value_type == "DATE":
+                    pass
+                elif value_type == "DATETIME":
+                    pass
+                elif value_type == "UIDREF":
+                    pass
+                elif value_type == "IMAGE":
+                    pass
+                elif value_type == "COMPOSITE":
+                    pass
+                elif value_type == "SCOORD":
+                    pass
+                elif value_type == "TCOORD":
+                    pass
+
+
+            if not _is_code_sequence_valid(content_sequence["ConceptNameCodeSequence"]):
+                return False
+
+        except KeyError, ValueError:
+            return
 
     def build(self) -> None:
         """
@@ -163,27 +180,27 @@ class SRBuilder:
         related to the DICOM file format is set before actually adding the content
         of the DICOM using _apply_metadata_to_rtdose().
         """
-        if self.pixel_data is not None:
+        if self.content_sequence is not None:
             # Inspired by https://pydicom.github.io/pydicom/stable/auto_examples/input_output/plot_write_dicom.html
-            rtdose_class_uid = '1.2.840.10008.5.1.4.1.1.481.2'
+            basic_text_sr_class_uid = '1.2.840.10008.5.1.4.1.1.88.11'
             # Radiation therapy dose storage class
             instance_uid = str(grpm_uid.generate_uid())
 
-            self.rt_dose = pydicom.FileDataset(None, {}, file_meta=None, preamble=b"\0" * 128)
+            self.dicom_sr = pydicom.FileDataset(None, {}, file_meta=None, preamble=b"\0" * 128)
 
             # Set the transfer syntax
-            self.rt_dose.is_little_endian = True
-            self.rt_dose.is_implicit_VR = True
+            self.dicom_sr.is_little_endian = True
+            self.dicom_sr.is_implicit_VR = True
 
-            self.rt_dose.SOPClassUID = rtdose_class_uid
-            self.rt_dose.SOPInstanceUID = instance_uid
+            self.dicom_sr.SOPClassUID = basic_text_sr_class_uid
+            self.dicom_sr.SOPInstanceUID = instance_uid
 
             self._apply_metadata_to_rtdose()
 
             # Apply file meta
             file_meta = FileMetaDataset()
             file_meta.FileMetaInformationVersion = b'\x00\x01'
-            file_meta.MediaStorageSOPClassUID = rtdose_class_uid
+            file_meta.MediaStorageSOPClassUID = basic_text_sr_class_uid
             file_meta.MediaStorageSOPInstanceUID = instance_uid
             file_meta.ImplementationClassUID = PYDICOM_IMPLEMENTATION_UID
             file_meta.TransferSyntaxUID = '1.2.840.10008.1.2'
@@ -214,9 +231,9 @@ class SRBuilder:
             file_meta.FileMetaInformationGroupLength = buffer.tell() - 12
             del buffer
 
-            self.rt_dose.file_meta = file_meta
+            self.dicom_sr.file_meta = file_meta
 
-    def _apply_metadata_to_rtdose(self) -> None:
+    def _apply_metadata_to_sr(self) -> None:
         """
         This method adds all the content to the DICOM. Here is a list of all the tags that
         were filled with default value:
@@ -253,83 +270,53 @@ class SRBuilder:
 
         # Patient Layer
 
-        self.rt_dose.PatientID = "Dose" + current_date.strftime('%Y%m%d') + "_" + current_date.strftime('%H%M%S.%f')
-        self.rt_dose.PatientName = "Unknown^Unknown"
-        self.rt_dose.PatientBirthDate = current_date.strftime('%Y%m%d')
-        self.rt_dose.PatientSex = "O"
+        self.dicom_sr.PatientID = "SR" + current_date.strftime('%Y%m%d') + "_" + current_date.strftime('%H%M%S.%f')
+        self.dicom_sr.PatientName = "Unknown^Unknown"
+        self.dicom_sr.PatientBirthDate = current_date.strftime('%Y%m%d')
+        self.dicom_sr.PatientSex = "O"
 
         # Study layer
 
-        self.rt_dose.StudyDate = current_date.strftime('%Y%m%d')
-        self.rt_dose.StudyTime = current_date.strftime('%H%M%S.%f')
-        self.rt_dose.AccessionNumber = ""
-        self.rt_dose.ReferringPhysicianName = "Unknown^Unknown"
-        self.rt_dose.StudyInstanceUID = grpm_uid.generate_uid()
-        self.rt_dose.StudyID = ""
-        self.rt_dose.StudyDescription = ''
-        self.rt_dose.InstitutionName = ""
+        self.dicom_sr.StudyDate = current_date.strftime('%Y%m%d')
+        self.dicom_sr.StudyTime = current_date.strftime('%H%M%S.%f')
+        self.dicom_sr.AccessionNumber = ""
+        self.dicom_sr.ReferringPhysicianName = "Unknown^Unknown"
+        self.dicom_sr.StudyInstanceUID = grpm_uid.generate_uid()
+        self.dicom_sr.StudyID = ""
+        self.dicom_sr.StudyDescription = ''
+        self.dicom_sr.InstitutionName = ""
 
         # Series Layer
 
-        self.rt_dose.SeriesDescription = ""
-        self.rt_dose.SeriesDate = current_date.strftime('%Y%m%d')
-        self.rt_dose.SeriesTime = current_date.strftime('%H%M%S.%f')  # long format with micro seconds
-        self.rt_dose.Modality = 'RTDOSE'
-        self.rt_dose.OperatorsName = "Unknown^Unknown"
-        self.rt_dose.SeriesInstanceUID = grpm_uid.generate_uid()
-        self.rt_dose.SeriesNumber = 1
-
-        # Frame of Reference module
-
-        self.rt_dose.FrameOfReferenceUID = str(grpm_uid.generate_uid())
-        self.rt_dose.PositionReferenceIndicator = ''
+        self.dicom_sr.SeriesDescription = ""
+        self.dicom_sr.SeriesDate = current_date.strftime('%Y%m%d')
+        self.dicom_sr.SeriesTime = current_date.strftime('%H%M%S.%f')  # long format with micro seconds
+        self.dicom_sr.Modality = 'SR'
+        self.dicom_sr.SeriesInstanceUID = grpm_uid.generate_uid()
+        self.dicom_sr.SeriesNumber = 1
 
         # Instance Layer
 
-        self.rt_dose.InstanceCreationDate = current_date.strftime('%Y%m%d')
-        self.rt_dose.InstanceCreationTime = current_date.strftime('%H%M%S.%f')  # long format with micro seconds
+        self.dicom_sr.ContentDate = current_date.strftime('%Y%m%d')
+        self.dicom_sr.ContentTime = current_date.strftime('%H%M%S.%f')
+        self.dicom_sr.InstanceNumber = 1
+        self.dicom_sr.InstanceCreationDate = current_date.strftime('%Y%m%d')
+        self.dicom_sr.InstanceCreationTime = current_date.strftime('%H%M%S.%f')  # long format with micro seconds
+        if self.sr_target_file_path is not None:
+            ref_dicom = pyddicom.dcmread(sr_target_file_path)
+            self.dicom_sr.add(ReferencedInstanceSequence(ref_dicom.SOPClassUID, ref_dicom.SOPInstanceUID,
+                                                         self.purpose_of_reference_code["CodeValue"],
+                                                         self.purpose_of_reference_code["CodeMeaning"],
+                                                         self.purpose_of_reference_code["CodingSchemeDesignator"]))
 
-        # General Equipement module
+        # TODO: Add Referenced Request Sequence
+        # TODO: Add Perormed ProcedureCode Sequence
 
-        self.rt_dose.Manufacturer = ''
-        self.rt_dose.SoftwareVersions = self.software
-
-        # General Image module
-
-        self.rt_dose.InstanceNumber = 1
-        self.rt_dose.PatientOrientation = self.patient_orientation
-        self.rt_dose.FrameIncrementPointer = Tag(0x3004, 0x000c)
-        self.rt_dose.ContentDate = current_date.strftime('%Y%m%d')
-        self.rt_dose.ContentTime = current_date.strftime('%H%M%S.%f')  # long format with micro seconds
-
-        # Image Plane module
-
-        self.rt_dose.SliceThickness = self.slice_thickness
-        self.rt_dose.ImagePositionPatient = self.image_position_patient
-        self.rt_dose.ImageOrientationPatient = self.image_orientation_patient
-        self.rt_dose.PixelSpacing = self.pixel_spacing
-
-        # Image Pixel module
-
-        self.rt_dose.SamplesPerPixel = 1
-        self.rt_dose.PhotometricInterpretation = 'MONOCHROME2'
-        self.rt_dose.Rows = self.nbr_of_rows
-        self.rt_dose.Columns = self.nbr_of_columns
-        self.rt_dose.NumberOfFrames = self.nbr_of_frames
-        self.rt_dose.BitsAllocated = self.bits_allocated
-        self.rt_dose.BitsStored = self.rt_dose.BitsAllocated  # For RT Doses, Bits Stored (0028,0101) shall be
-        # equal to Bits Allocated (0028,0100).
-        self.rt_dose.HighBit = self.rt_dose.BitsStored - 1  # For RT Doses, High Bit (0028,0102) shall be one
-        # less than the value of Bits Stored (0028,0101).
-        self.rt_dose.PixelRepresentation = 0  # 0000H
-        self.rt_dose.PixelData = self.pixel_data.tobytes()
-
-        # RT DOSE module
-
-        self.rt_dose.DoseUnits = self.dose_units
-        self.rt_dose.DoseType = self.dose_type
-        self.rt_dose.DoseSummationType = self.dose_summation_type
-        self.rt_dose.GridFrameOffsetVector = self.grid_frame_off_set
-        # provided if a dose distribution is encoded as a multi-frame image
-        self.rt_dose.DoseGridScaling = str(self.dose_grid_scaling)
-        self.rt_dose.DoseComment = self.dose_comment
+        self.dicom_sr.CompletionFlag = "COMPLETE"
+        self.dicom_sr.VerificationFlag = "UNVERIFIED"
+        self.dicom_sr.ValueType = self.content_sequence["ValueType"]
+        self.dicom_sr.ContinuityOfContent = self.content_sequence["ContinuityOfContent"]
+        self.dicom_sr.add(ConceptNameCodeSequence(self.content_sequence["ConceptNameCodeSequence"]["CodeValue"],
+                                                  self.content_sequence["ConceptNameCodeSequence"]["CodeMeaning"],
+                                                  self.content_sequence["ConceptNameCodeSequence"]["CodingSchemeDesignator"]))
+        self.add(ContentSequence(self.content_sequence["Value"]))
