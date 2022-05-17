@@ -1,18 +1,87 @@
-from datetime import datetime
-
-import pydicom
 import pytest
-import os
-import numpy as np
-
-from test.root import TEST_ROOT
 from dicom_sr_builder.sr_builder import SRBuilder
 
 
 @pytest.mark.parametrize('code_sequence, expected_return',
-                         [({"CodeValue": "1233", "CodeMeaning": "Test", "CodeSchemeDesignator": "DCM"}, True)])
+                         [({"CodeValue": "1233", "CodeMeaning": "Test", "CodingSchemeDesignator": "DCM"}, True),
+                          ({"CodeValu": "1233", "CodeMeaning": "Test", "CodingSchemeDesignator": "DCM"}, False),
+                          ({"CodeMeaning": "Test", "CodingSchemeDesignator": "DCM"}, False),
+                          ({"CodeValue": "1233", "CodeMe": "Test", "CodingSchemeDesignator": "DCM"}, False),
+                          ({"CodeValue": "1233", "CodingSchemeDesignator": "DCM"}, False),
+                          ({"CodeValue": "1233", "CodeMeaning": "Test", "CodingScDesignator": "DCM"}, False),
+                          ({"CodeValue": "1233", "CodeMeaning": "Test"}, False),
+                          ({"CodeValue": 1233, "CodeMeaning": "Test", "CodingSchemeDesignator": "DCM"}, False),
+                          ({"CodeValue": "1233", "CodeMeaning": 1.22, "CodingSchemeDesignator": "DCM"}, False),
+                          ({"CodeValue": "1233", "CodeMeaning": "Test", "CodingSchemeDesignator": 99}, False)])
 def test_is_code_sequence_valid(code_sequence, expected_return):
     assert SRBuilder.is_code_sequence_valid(code_sequence) == expected_return
+
+
+@pytest.mark.parametrize('content_sequence, first_level, expected_return',
+                         [({"RelationshipType": 'They are really close',
+                            "ValueType": "TEXT", 'Value': "This is some text",
+                            "ConceptNameCodeSequence": {"CodeValue": "1233",
+                                                        "CodeMeaning": "Test",
+                                                        "CodingSchemeDesignator": "DCM"}}, False, True),
+                          ({"RelationshipType": 'They are really close',
+                            "ValueType": "This is text", 'Value': "This is some text",
+                            "ConceptNameCodeSequence": {"CodeValue": "1233",
+                                                        "CodeMeaning": "Test",
+                                                        "CodingSchemeDesignator": "DCM"}}, False, False),
+                          ({"RelationshipType": 'They are really close',
+                            "ValueType": 2, 'Value': "This is some text",
+                            "ConceptNameCodeSequence": {"CodeValue": "1233",
+                                                        "CodeMeaning": "Test",
+                                                        "CodingSchemeDesignator": "DCM"}}, False, False),
+                          ({"RelationshipType": 'They are really close',
+                            "ValueType": "TEXT", 'Value': 3,
+                            "ConceptNameCodeSequence": {"CodeValue": "1233",
+                                                        "CodeMeaning": "Test",
+                                                        "CodingSchemeDesignator": "DCM"}}, False, False),
+                          ({"RelationshipType": 'They are really close',
+                            "ValueType": "TEXT", 'Value': 3,
+                            "ConceptNameCodeSequence": {"CodeValue": "1233",
+                                                        "CodeMeaning": "Test",
+                                                        "CodingSchemeDesignator": "DCM"}}, False, False),
+                          ({"ValueType": "CONTAINER", "ConceptNameCodeSequence": {"CodeValue": "11",
+                                                                                  "CodeMeaning": "First Level",
+                                                                                  "CodingSchemeDesignator": "DCM"},
+                            "ContinuityOfContent": "SEPERATE",
+                            "Value": [{"RelationshipType": 'They are really close',
+                                       "ValueType": "CONTAINER", 'Value': [
+                                    {"ValueType": "CONTAINER", "ConceptNameCodeSequence": {"CodeValue": "11",
+                                                                                           "CodeMeaning": "First Level",
+                                                                                           "CodingSchemeDesignator": "DCM"},
+                                     "ContinuityOfContent": "SEPERATE",
+                                     "Value": {"RelationshipType": 'They are really close',
+                                               "ValueType": "TEXT", 'Value': "This is some text",
+                                               "ConceptNameCodeSequence": {"CodeValue": "1233",
+                                                                           "CodeMeaning": "Test",
+                                                                           "CodingSchemeDesignator": "DCM"}}},
+                                    {"ValueType": "CONTAINER", "ConceptNameCodeSequence": {"CodeValue": "11",
+                                                                                           "CodeMeaning": "First Level",
+                                                                                           "CodingSchemeDesignator": "DCM"},
+                                     "ContinuityOfContent": "SEPERATE",
+                                     "Value": {"RelationshipType": 'They are really close',
+                                               "ValueType": "TEXT", 'Value': "This is some text",
+                                               "ConceptNameCodeSequence": {"CodeValue": "1233",
+                                                                           "CodeMeaning": "Test",
+                                                                           "CodingSchemeDesignator": "DCM"}}},
+                                    {"ValueType": "CONTAINER", "ConceptNameCodeSequence": {"CodeValue": "11",
+                                                                                           "CodeMeaning": "First Level",
+                                                                                           "CodingSchemeDesignator": "DCM"},
+                                     "ContinuityOfContent": "SEPERATE",
+                                     "Value": {"RelationshipType": 'They are really close',
+                                               "ValueType": "TEXT", 'Value': "This is some text",
+                                               "ConceptNameCodeSequence": {"CodeValue": "1233",
+                                                                           "CodeMeaning": "Test",
+                                                                           "CodingSchemeDesignator": "DCM"}}}],
+                                       "ConceptNameCodeSequence": {"CodeValue": "1233",
+                                                                   "CodeMeaning": "Test",
+                                                                   "CodingSchemeDesignator": "DCM"}}]}, True, True),
+                          ])
+def test_is_content_sequence_valid(content_sequence, first_level, expected_return):
+    assert SRBuilder.is_content_sequence_valid(content_sequence, first_level) == expected_return
 
 
 r"""

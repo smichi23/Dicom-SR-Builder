@@ -79,7 +79,7 @@ class SRBuilder:
                       f"CodeMeaning and CodingSchemeDesignator")
                 raise ValueError
 
-            if concept_name_code_sequence["CodeValue"] == str(int(concept_name_code_sequence["CodeValue"])):
+            if concept_name_code_sequence["CodeValue"] != str(int(concept_name_code_sequence["CodeValue"])):
                 print(f"{concept_name_code_sequence} CodeValue should be a int in str")
                 raise ValueError
 
@@ -168,8 +168,10 @@ class SRBuilder:
             if not cls.is_code_sequence_valid(content_sequence["ConceptNameCodeSequence"]):
                 return False
 
-        except (KeyError, ValueError):
             return True
+
+        except (KeyError, ValueError):
+            return False
 
     def build(self) -> None:
         """
