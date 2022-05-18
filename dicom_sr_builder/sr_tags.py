@@ -30,6 +30,18 @@ def PersonName(person_name: str):
     return pydicom.DataElement((0x0040, 0xa123), "PN", person_name)
 
 
+def Date(date: str):
+    return pydicom.DataElement((0x0040, 0xa121), "DA", date)
+
+
+def DateTime(date_time: str):
+    return pydicom.DataElement((0x0040, 0xa120), "DT", date_time)
+
+
+def UIDRef(uid: str):
+    return pydicom.DataElement((0x0040, 0xa124), "UI", uid)
+
+
 def ContinuityOfContent(contunuity_of_content):
     return pydicom.DataElement((0x0040, 0xa050), "CS", contunuity_of_content)
 
@@ -100,13 +112,18 @@ def ContentSequence(content_sequence_dict):
     elif value_type == "PNAME":
         dataset.add(PersonName(value))
     elif value_type == "DATE":
-        pass
+        dataset.add(Date(value))
     elif value_type == "DATETIME":
-        pass
+        dataset.add(DateTime(value))
     elif value_type == "UIDREF":
-        pass
+        dataset.add(UIDRef(value))
     elif value_type == "IMAGE":
-        pass
+        dataset.add(ReferencedInstanceSequence(value["ReferencedSOPClassUID"],
+                                               value["ReferencedSOPInstanceUID"],
+                                               value["PurposeOfReferenceCodeSequence"]["CodeValue"],
+                                               value["PurposeOfReferenceCodeSequence"]["CodeMeaning"],
+                                               value["PurposeOfReferenceCodeSequence"]["CodeSchemeDesignator"],
+                                               ))
     elif value_type == "COMPOSITE":
         pass
     elif value_type == "SCOORD":
