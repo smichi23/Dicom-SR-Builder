@@ -1,4 +1,5 @@
 from datetime import datetime
+import logging
 
 import grpm_uid
 import pydicom
@@ -6,6 +7,8 @@ from pydicom.dataset import FileMetaDataset
 from pydicom.filebase import DicomBytesIO
 from pydicom.uid import PYDICOM_IMPLEMENTATION_UID
 from dicom_sr_builder.sr_tags import ContentSequence, SR_TYPING, ReferencedInstanceSequence, ConceptNameCodeSequence
+
+_logger = logging.getLogger(__name__)
 
 
 class SRBuilder:
@@ -54,7 +57,7 @@ class SRBuilder:
         if self.dicom_sr is not None:
             self.dicom_sr.save_as(saving_path)
         else:
-            print("need log")
+            _logger.info("need log")
 
     def add_content_sequence(self, content_sequence) -> None:
         """
@@ -77,20 +80,20 @@ class SRBuilder:
     def is_code_sequence_valid(concept_name_code_sequence):
         try:
             if type(concept_name_code_sequence) != dict:
-                print(f"{concept_name_code_sequence} should be a dict with the following keys: CodeValue,"
+                _logger.info(f"{concept_name_code_sequence} should be a dict with the following keys: CodeValue,"
                       f"CodeMeaning and CodingSchemeDesignator")
                 raise ValueError
 
             if concept_name_code_sequence["CodeValue"] != str(int(concept_name_code_sequence["CodeValue"])):
-                print(f"{concept_name_code_sequence} CodeValue should be a int in str")
+                _logger.info(f"{concept_name_code_sequence} CodeValue should be a int in str")
                 raise ValueError
 
             if type(concept_name_code_sequence["CodeMeaning"]) is not str:
-                print(f"{concept_name_code_sequence} CodeMeaning should be a string")
+                _logger.info(f"{concept_name_code_sequence} CodeMeaning should be a string")
                 raise ValueError
 
             if type(concept_name_code_sequence["CodingSchemeDesignator"]) is not str:
-                print(f"{concept_name_code_sequence} CodingSchemeDesignator should be a string")
+                _logger.info(f"{concept_name_code_sequence} CodingSchemeDesignator should be a string")
 
                 raise ValueError
 
@@ -103,16 +106,16 @@ class SRBuilder:
         try:
             if first_level:
                 if content_sequence["ValueType"] != "CONTAINER":
-                    print("First level ValueType should be CONTAINER")
+                    _logger.info("First level ValueType should be CONTAINER")
                     raise ValueError
                 if content_sequence["ContinuityOfContent"] not in ["SEPERATE", "CONTINUOUS"]:
-                    print("First level ContinuityOfContent should be SEPERATE or CONTINUOUS")
+                    _logger.info("First level ContinuityOfContent should be SEPERATE or CONTINUOUS")
                     raise ValueError
                 if type(content_sequence["Value"]) is not list:
-                    print(f"{content_sequence} Value should be a CONTAINER (list)")
+                    _logger.info(f"{content_sequence} Value should be a CONTAINER (list)")
                     raise ValueError
                 if "RelationshipType" in content_sequence.keys():
-                    print(f"First level should not have a RelationshipType")
+                    _logger.info(f"First level should not have a RelationshipType")
                     raise ValueError
 
                 for container in content_sequence["Value"]:
@@ -121,26 +124,26 @@ class SRBuilder:
 
             else:
                 if type(content_sequence["RelationshipType"]) is not str:
-                    print(f"{content_sequence} RelationshipType should be a string")
+                    _logger.info(f"{content_sequence} RelationshipType should be a string")
                     raise ValueError
 
                 if content_sequence["ValueType"] not in SR_TYPING:
-                    print(f"{content_sequence} CodeValue should be in {SR_TYPING}")
+                    _logger.info(f"{content_sequence} CodeValue should be in {SR_TYPING}")
                     raise ValueError
 
                 value_type = content_sequence["ValueType"]
                 if value_type == "TEXT":
                     if type(content_sequence["Value"]) is not str:
-                        print(f"{content_sequence} Value should be a string")
+                        _logger.info(f"{content_sequence} Value should be a string")
                         raise ValueError
 
                 elif value_type == "CONTAINER":
                     if content_sequence["ContinuityOfContent"] not in ["SEPERATE", "CONTINUOUS"]:
-                        print(f"{content_sequence} ContinuityOfContent should be SEPERATE or CONTINUOUS")
+                        _logger.info(f"{content_sequence} ContinuityOfContent should be SEPERATE or CONTINUOUS")
                         raise ValueError
 
                     if type(content_sequence["Value"]) is not list:
-                        print(f"{content_sequence} Value should be a CONTAINER (list)")
+                        _logger.info(f"{content_sequence} Value should be a CONTAINER (list)")
                         raise ValueError
 
                     for container in content_sequence["Value"]:
@@ -153,7 +156,7 @@ class SRBuilder:
 
                     if "Value" in content_sequence.keys():
                         if type(content_sequence["Value"]) != list:
-                            print(f"{content_sequence} Value should be a CONTAINER or a Code (list)")
+                            _logger.info(f"{content_sequence} Value should be a CONTAINER or a Code (list)")
                             raise ValueError
 
                         for container in content_sequence["Value"]:
