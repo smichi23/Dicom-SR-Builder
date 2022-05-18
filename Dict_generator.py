@@ -22,13 +22,6 @@ class CodeSequence_generator:
 	def GetCodingSchemeDesignator(self):
 		return self.CodingSchemeDesignator
 
-	def SetCodeValue(self,nCodeValue):
-		self.CodeValue = nCodeValue
-	def SetCodeMeaning(self,nCodeMeaning):
-		self.CodeMeaning = nCodeMeaning
-	def SetCodingSchemeDesignator(self,nCodingSchemeDesignator):
-		self.CodingSchemeDesignator = nCodingSchemeDesignator
-
 	def BuildDictionary(self):
 		dictionary = {"CodeValue": self.CodeValue,
 					  "CodingSchemeDesignator": self.CodingSchemeDesignator,
@@ -68,19 +61,6 @@ class CODE_generator:
 	def GetNameCodeSequence(self):
 		return self.ConceptCodeSequence
 
-	def SetRelationshipType(self,nRelationshipType):
-		self.RelationshipType = nRelationshipType
-	def SetValueType(self,nValueType):
-		self.ValueType = nValueType
-	def SetValue(self,nValue):
-		if isinstance(nValue,dict):
-			nValue = [nValue]
-		self.Value = nValue
-	def SetConceptNameCodeSequence(self,nConceptNameCodeSequence):
-		self.ConceptNameCodeSequence = nConceptNameCodeSequence
-	def SetNameCodeSequence(self,nConceptCodeSequence):
-		self.ConceptCodeSequence = nConceptCodeSequence 
-
 	def BuildDictionary(self):
 		Dict_ConceptNameCodeSequence = self.ConceptNameCodeSequence.BuildDictionary()
 		dictionary = {"RelationshipType": self.RelationshipType,
@@ -89,11 +69,19 @@ class CODE_generator:
 		if self.ConceptCodeSequence != None:
 			Dict_ConceptCodeSequence = self.ConceptCodeSequence.BuildDictionary()
 			dictionary["ConceptCodeSequence"] = Dict_ConceptCodeSequence
+
+
 		if self.Value != None:
-			if not isinstance(self.Value, (float,int,str,list)):
-				Value = [self.Value.BuildDictionary()]
+			if isinstance(self.Value, list):
+				Value = []
+				for i in self.Value:
+					temp_dict = i.BuildDictionary()
+					Value.append(temp_dict)
 			else:
-				Value = self.Value
+				if not isinstance(self.Value, (float,int,str,list)):
+					Value = [self.Value.BuildDictionary()]
+				else:
+					Value = self.Value
 			dictionary["Value"] = Value
 		return dictionary
 
@@ -110,6 +98,7 @@ class CONTAINER_generator:
 		self.Value = nValue
 		self.ConceptNameCodeSequence = nConceptNameCodeSequence
 		self.ContinuityOfContent = nContinuityOfContent
+
 	def __str__(self):
 		RelationshipType_string = "RelationshipType: "+str(self.RelationshipType)
 		ValueType_string = "ValueType: "+str(self.ValueType)
@@ -129,32 +118,24 @@ class CONTAINER_generator:
 	def GetContinuityOfContent(self):
 		return self.ContinuityOfContent
 
-	def SetRelationshipType(self,nRelationshipType):
-		self.RelationshipType = nRelationshipType
-	def SetValueType(self,nValueType):
-		self.ValueType = nValueType
-	def SetValue(self,nValue):
-		if isinstance(nValue,dict):
-			nValue = [nValue]
-		self.Value = nValue
-	def SetConceptNameCodeSequence(self,nConceptNameCodeSequence):
-		self.ConceptNameCodeSequence = nConceptNameCodeSequence
-	def SetContinuityOfContent(self,nContinuityOfContent):
-		self.ContinuityOfContent = nContinuityOfContent 
-
 	def BuildDictionary(self):
-		if not isinstance(self.Value, (float,int,str,list)):
-			Value = [self.Value.BuildDictionary()]
+		if isinstance(self.Value, list):
+			Value = []
+			for i in self.Value:
+				temp_dict = i.BuildDictionary()
+				Value.append(temp_dict)
 		else:
-			Value = self.Value
+			if not isinstance(self.Value, (float,int,str,list)):
+				Value = [self.Value.BuildDictionary()]
+			else:
+				Value = self.Value
 		Dict_ConceptNameCodeSequence = self.ConceptNameCodeSequence.BuildDictionary()
-		Dict_ConceptCodeSequence = self.ConceptCodeSequence.BuildDictionary()
 		dictionary = {"ValueType": self.ValueType,
 					  "Value": Value,
 					  "ConceptNameCodeSequence": Dict_ConceptNameCodeSequence,
-					  "ContinuityOfContent": Dict_ConceptCodeSequence}
+					  "ContinuityOfContent": self.ContinuityOfContent}
 		if self.RelationshipType != None:
-			dictionary["RelationshipType"] = self.RelationshipType,
+			dictionary["RelationshipType"] = self.RelationshipType
 		return dictionary
 
 ''' 
@@ -186,22 +167,17 @@ class TEXT_generator:
 	def GetConceptNameCodeSequence(self):
 		return self.ConceptNameCodeSequence
 
-	def SetRelationshipType(self,nRelationshipType):
-		self.RelationshipType = nRelationshipType
-	def SetValueType(self,nValueType):
-		self.ValueType = nValueType
-	def SetValue(self,nValue):
-		if isinstance(nValue,dict):
-			nValue = [nValue]
-		self.Value = nValue
-	def SetConceptNameCodeSequence(self,nConceptNameCodeSequence):
-		self.ConceptNameCodeSequence = nConceptNameCodeSequence
-
 	def BuildDictionary(self):
-		if not isinstance(self.Value, (float,int,str,list)):
-			Value = [self.Value.BuildDictionary()]
+		if isinstance(self.Value, list):
+			Value = []
+			for i in self.Value:
+				temp_dict = i.BuildDictionary()
+				Value.append(temp_dict)
 		else:
-			Value = self.Value
+			if not isinstance(self.Value, (float,int,str,list)):
+				Value = [self.Value.BuildDictionary()]
+			else:
+				Value = self.Value
 		Dict_ConceptNameCodeSequence = self.ConceptNameCodeSequence.BuildDictionary()
 		dictionary = {"RelationshipType": self.RelationshipType,
 					  "ValueType": self.ValueType,
@@ -209,13 +185,31 @@ class TEXT_generator:
 					  "ConceptNameCodeSequence": Dict_ConceptNameCodeSequence}
 		return dictionary
 
-ContentSequence_Item_1 = CODE_generator('HAS CONCEPT MOD', CodeSequence_generator('121058','DCM','Procedure reported'), 
+
+D = CodeSequence_generator('121058','DCM','Procedure reported')
+ContentSequence_Item_1 = CODE_generator('HAS CONCEPT MOD', D , 
 						 CodeSequence_generator('P5-08000','SRT','Computed Tomography X-Ray'), CODE_generator('HAS CONCEPT MOD',
 						 CodeSequence_generator('G_C0E8','SRT','Has Intent'), CodeSequence_generator('R-408C3','SRT','Diagnostic Intent')))
 A = ContentSequence_Item_1.BuildDictionary()
 print(A)
 
 print(SRBuilder.is_content_sequence_valid(A,False))
+
+
+Z = CodeSequence_generator('11','DCM','First Level')
+Y = CodeSequence_generator('1233','DCM','123')
+X = TEXT_generator('They are really close', 'This is some text', Y)
+W = CONTAINER_generator('They are really close', X, Z, 'SEPERATE')
+
+V = CodeSequence_generator('1233','DCM','Test')
+U = TEXT_generator('They are really close', 'This is some text', V)
+
+T = CodeSequence_generator('11','DCM','First Level')
+S = CONTAINER_generator('They are really close', [U,W], T, 'SEPERATE')
+
+New_dict = S.BuildDictionary()
+print(New_dict)
+
 
 B = {"ValueType": "CONTAINER",
                             "ConceptNameCodeSequence": {"CodeValue": "11", "CodeMeaning": "First Level",
