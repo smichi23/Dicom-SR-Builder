@@ -70,6 +70,8 @@ class SRBuilder:
         :param voxel_size: voxel size in mm (x, y, z) or [x, y, z] format
         :return:
         """
+        if self.is_content_sequence_valid(content_sequence):
+            self.content_sequence = content_sequence
 
     @staticmethod
     def is_code_sequence_valid(concept_name_code_sequence):
@@ -106,6 +108,17 @@ class SRBuilder:
                 if content_sequence["ContinuityOfContent"] not in ["SEPERATE", "CONTINUOUS"]:
                     print("First level ContinuityOfContent should be SEPERATE or CONTINUOUS")
                     raise ValueError
+                if type(content_sequence["Value"]) is not list:
+                    print(f"{content_sequence} Value should be a CONTAINER (list)")
+                    raise ValueError
+                if "RelationshipType" in content_sequence.keys():
+                    print(f"First level should not have a RelationshipType")
+                    raise ValueError
+
+                for container in content_sequence["Value"]:
+                    if not cls.is_content_sequence_valid(container, False):
+                        return False
+
             else:
                 if type(content_sequence["RelationshipType"]) is not str:
                     print(f"{content_sequence} RelationshipType should be a string")
@@ -125,6 +138,7 @@ class SRBuilder:
                     if content_sequence["ContinuityOfContent"] not in ["SEPERATE", "CONTINUOUS"]:
                         print(f"{content_sequence} ContinuityOfContent should be SEPERATE or CONTINUOUS")
                         raise ValueError
+
                     if type(content_sequence["Value"]) is not list:
                         print(f"{content_sequence} Value should be a CONTAINER (list)")
                         raise ValueError
