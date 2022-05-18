@@ -279,7 +279,7 @@ def test_is_content_sequence_valid(content_sequence, first_level, expected_retur
     assert SRBuilder.is_content_sequence_valid(content_sequence, first_level) == expected_return
 
 
-
+"""
 @pytest.mark.parametrize('voxel_size, expected_voxel', [([0.2, 0.5, 0.6], (0.6, "0.5\\0.2")),
                                                         ([1, 3, 4], (4, "3\\1")),
                                                         ((0.2, 0.5, 0.6), (0.6, "0.5\\0.2"))])
