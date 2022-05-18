@@ -19,11 +19,11 @@ SR_TYPING = [
 
 def ValueType(value_type: str):
     assert value_type in SR_TYPING
-    return pydicom.DataElement((0x3004, 0x0001), "CS", value_type)
+    return pydicom.DataElement((0x0040, 0xa040), "CS", value_type)
 
 
 def TextValue(text_value: str):
-    return pydicom.DataElement((0x0040, 0xa040), "UT", text_value)
+    return pydicom.DataElement((0x0040, 0xa160), "UT", text_value)
 
 
 def PersonName(person_name: str):
@@ -89,23 +89,28 @@ def ContentSequence(content_sequence_dict):
     dataset.add(RelationshipType(content_sequence_dict["RelationshipType"]))
     dataset.add(ConceptNameCodeSequence(content_sequence_dict["ConceptNameCodeSequence"]["CodeValue"],
                                         content_sequence_dict["ConceptNameCodeSequence"]["CodeMeaning"],
-                                        content_sequence_dict["ConceptNameCodeSequence"]["CodeSchemeDesignator"]))
+                                        content_sequence_dict["ConceptNameCodeSequence"]["CodingSchemeDesignator"]))
     dataset.add(ValueType(content_sequence_dict["ValueType"]))
     value_type = content_sequence_dict["ValueType"]
-    value = content_sequence_dict["Value"]
+
+    if "Value" not in content_sequence_dict.keys() and value_type == "CODE":
+        value = None
+    else:
+        value = content_sequence_dict["Value"]
+
     if value_type == "TEXT":
         dataset.add(TextValue(value))
     elif value_type == "CODE":
         dataset.add(ConceptCodeSequence(content_sequence_dict["ConceptCodeSequence"]["CodeValue"],
                                         content_sequence_dict["ConceptCodeSequence"]["CodeMeaning"],
-                                        content_sequence_dict["ConceptCodeSequence"]["CodeSchemeDesignator"]))
+                                        content_sequence_dict["ConceptCodeSequence"]["CodingSchemeDesignator"]))
         if "Value" in content_sequence_dict.keys():
             for content_sequence in content_sequence_dict["Value"]:
                 try:
                     dataset.ReferencedDoseSequence += [ContentSequence(content_sequence)]
 
                 except AttributeError:
-                    dataset.add(pydicom.DataElement((0x0040, 0xa730), "SQ", ContentSequence(content_sequence)))
+                    dataset.add(pydicom.DataElement((0x0040, 0xa730), "SQ", [ContentSequence(content_sequence)]))
 
     elif value_type == "NUM":
         dataset.add(NumericValue(value))
@@ -137,7 +142,9 @@ def ContentSequence(content_sequence_dict):
                 dataset.ReferencedDoseSequence += [ContentSequence(content_sequence)]
 
             except AttributeError:
-                dataset.add(pydicom.DataElement((0x0040, 0xa730), "SQ", ContentSequence(content_sequence)))
+                dataset.add(pydicom.DataElement((0x0040, 0xa730), "SQ", [ContentSequence(content_sequence)]))
+
+    return dataset
 
 
 def PurposeOfReferenceCodeSequence(code_value, code_meaning, coding_scheme_designator):
