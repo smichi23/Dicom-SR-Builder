@@ -55,7 +55,7 @@ def CodeValue(code_value: str):
 
 
 def CodeMeaning(code_meaning):
-    return pydicom.DataElement((0x0008, 0x0104), "LS", code_meaning)
+    return pydicom.DataElement((0x0008, 0x0104), "LO", code_meaning)
 
 
 def CodingSchemeDesignator(code_scheme_designator):
@@ -139,7 +139,7 @@ def ContentSequence(content_sequence_dict):
         dataset.add(ContinuityOfContent(content_sequence_dict["ContinuityOfContent"]))
         for content_sequence in content_sequence_dict["Value"]:
             try:
-                dataset.ReferencedDoseSequence += [ContentSequence(content_sequence)]
+                dataset.ContentSequence += [ContentSequence(content_sequence)]
 
             except AttributeError:
                 dataset.add(pydicom.DataElement((0x0040, 0xa730), "SQ", [ContentSequence(content_sequence)]))

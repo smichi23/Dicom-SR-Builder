@@ -81,7 +81,7 @@ class SRBuilder:
         try:
             if type(concept_name_code_sequence) != dict:
                 _logger.info(f"{concept_name_code_sequence} should be a dict with the following keys: CodeValue,"
-                      f"CodeMeaning and CodingSchemeDesignator")
+                             f"CodeMeaning and CodingSchemeDesignator")
                 raise ValueError
 
             if concept_name_code_sequence["CodeValue"] != str(int(concept_name_code_sequence["CodeValue"])):
@@ -211,7 +211,7 @@ class SRBuilder:
             self.dicom_sr.SOPClassUID = basic_text_sr_class_uid
             self.dicom_sr.SOPInstanceUID = instance_uid
 
-            self._apply_metadata_to_rtdose()
+            self._apply_metadata_to_sr()
 
             # Apply file meta
             file_meta = FileMetaDataset()
@@ -248,6 +248,38 @@ class SRBuilder:
             del buffer
 
             self.dicom_sr.file_meta = file_meta
+
+    def _adapt_sr_to_existing_study(self, path_to_file):
+        if self.dicom_sr is not None:
+            file = pydicom.dcmread(path_to_file)
+
+            # Patient Layer
+
+            self.dicom_sr.PatientID = file.PatientID
+            self.dicom_sr.PatientName = file.PatientName
+            self.dicom_sr.PatientBirthDate = file.PatientBirthDate
+            self.dicom_sr.PatientSex = file.PatientSex
+
+            # Study layer
+
+            self.dicom_sr.StudyDate = file.StudyDate
+            self.dicom_sr.StudyTime = file.StudyTime
+            self.dicom_sr.AccessionNumber = file.AccessionNumber
+            try:
+                self.dicom_sr.InstitutionName = file.InstitutionName
+            except AttributeError:
+                pass
+            try:
+                self.dicom_sr.InstitutionalDepartmentalName = file.InstitutionalDepartmentalName
+            except AttributeError:
+                pass
+            self.dicom_sr.ReferringPhysicianName = file.ReferringPhysicianName
+            self.dicom_sr.StudyInstanceUID = file.StudyInstanceUID
+            self.dicom_sr.StudyID = file.StudyID
+            try:
+                self.dicom_sr.StudyDescription = file.StudyDescription
+            except AttributeError:
+                pass
 
     def _apply_metadata_to_sr(self) -> None:
         """
@@ -324,6 +356,7 @@ class SRBuilder:
                                                          self.purpose_of_reference_code["CodeValue"],
                                                          self.purpose_of_reference_code["CodeMeaning"],
                                                          self.purpose_of_reference_code["CodingSchemeDesignator"]))
+            self._adapt_sr_to_existing_study(self.sr_target_file_path)
 
         # TODO: Add Referenced Request Sequence
         # TODO: Add Perormed ProcedureCode Sequence
@@ -336,4 +369,9 @@ class SRBuilder:
                                                   self.content_sequence["ConceptNameCodeSequence"]["CodeMeaning"],
                                                   self.content_sequence["ConceptNameCodeSequence"][
                                                       "CodingSchemeDesignator"]))
-        self.add(ContentSequence(self.content_sequence["Value"]))
+        for content in self.content_sequence["Value"]:
+            try:
+                self.dicom_sr.ContentSequence += [ContentSequence(content)]
+
+            except AttributeError:
+                self.dicom_sr.add(pydicom.DataElement((0x0040, 0xa730), "SQ", [ContentSequence(content)]))
