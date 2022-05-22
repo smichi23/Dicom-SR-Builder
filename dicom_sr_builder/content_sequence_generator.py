@@ -1,4 +1,3 @@
-
 """
 Underclass that respect the ConceptNameCodeSequence and ConceptCodeSequence
 """
@@ -212,6 +211,44 @@ class TEXT_generator:
         return dictionary
 
 
+class NUM_generator:
+    def __init__(self, nRelationshipType=None, nConceptNameCodeSequence=None,
+                 nMeasurementUnitsCodeSequence=None, nValue=None):
+        self.ValueType = 'NUM'
+        self.RelationshipType = nRelationshipType
+        self.ConceptNameCodeSequence = nConceptNameCodeSequence
+        self.MeasurementUnitsCodeSequence = nMeasurementUnitsCodeSequence
+        self.Value = nValue
+
+    def GetRelationshipType(self):
+        return self.RelationshipType
+
+    def GetValueType(self):
+        return self.ValueType
+
+    def GetValue(self):
+        return self.Value
+
+    def GetConceptNameCodeSequence(self):
+        return self.ConceptNameCodeSequence
+
+    def GetConceptCodeSequence(self):
+        return self.MeasurementUnitsCodeSequence
+
+    def BuildDictionary(self):
+        Dict_ConceptNameCodeSequence = self.ConceptNameCodeSequence.BuildDictionary()
+        dictionary = {"RelationshipType": self.RelationshipType,
+                      "ValueType": self.ValueType,
+                      "ConceptNameCodeSequence": Dict_ConceptNameCodeSequence}
+        if self.MeasurementUnitsCodeSequence is not None:
+            Dict_MeasurementUnitsCodeSequence = self.MeasurementUnitsCodeSequence.BuildDictionary()
+            dictionary["MeasurementUnitsCodeSequence"] = Dict_MeasurementUnitsCodeSequence
+        if self.Value != None:
+            dictionary["Value"] = self.Value
+
+        return dictionary
+
+
 
 from pprint import pprint
 
@@ -223,7 +260,6 @@ import os
 import sys
 import time
 from datetime import date
-
 
 """
 def logs_file_setup(level=logging.INFO):
@@ -309,4 +345,3 @@ B = {"ValueType": "CONTAINER",
                                                        "CodeMeaning": "First Level",
                                                        "CodingSchemeDesignator": "DCM"}}]}]}
 print(B)
-

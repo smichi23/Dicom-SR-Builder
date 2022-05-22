@@ -172,3 +172,20 @@ def ReferencedInstanceSequence(referenced_sop_class_uid, referenced_sop_instance
     dataset.add(PurposeOfReferenceCodeSequence(code_value, code_meaning, coding_scheme_designator))
 
     return pydicom.DataElement((0x0008, 0x114a), "SQ", [dataset])
+
+
+def MeasuredValueSequence(numeric_value, units, coding_scheme_designator):
+    dataset = pydicom.Dataset()
+    dataset.add(NumericValue(numeric_value))
+    dataset.add(MeasurementUnitsCodeSequence(units, coding_scheme_designator))
+
+    return pydicom.DataElement((0x0040, 0xa300), "SQ", [dataset])
+
+
+def MeasurementUnitsCodeSequence(units, coding_scheme_designator):
+    dataset = pydicom.Dataset()
+    dataset.add(CodeValue(units))
+    dataset.add(CodeMeaning(units))
+    dataset.add(CodingSchemeDesignator(coding_scheme_designator))
+
+    return pydicom.DataElement((0x0040, 0x08ea), "SQ", [dataset])
