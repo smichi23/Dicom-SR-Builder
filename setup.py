@@ -13,6 +13,5 @@ setup(
         "Operating System :: OS Independent",
     ],
     packages=find_packages(),
-    install_requires=["grpm-uid"],
     python_requires=">=3.8",
 )
