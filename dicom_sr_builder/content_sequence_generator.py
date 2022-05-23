@@ -249,7 +249,7 @@ class NUM_generator:
         return dictionary
 
 
-
+"""
 from pprint import pprint
 
 from dicom_sr_builder.sr_builder import SRBuilder
@@ -261,7 +261,7 @@ import sys
 import time
 from datetime import date
 
-"""
+
 def logs_file_setup(level=logging.INFO):
     today = date.today()
     timestamp = str(time.time()).replace('.', '')
@@ -273,7 +273,7 @@ def logs_file_setup(level=logging.INFO):
     logging.getLogger().addHandler(handler)
 
 logs_file_setup()
-"""
+
 D = CodeSequence_generator('121058', 'DCM', 'Procedure reported')
 ContentSequence_Item_1 = CODE_generator('HAS CONCEPT MOD', D,
                                         CodeSequence_generator('P5-08000', 'SRT', 'Computed Tomography X-Ray'),
@@ -345,3 +345,4 @@ B = {"ValueType": "CONTAINER",
                                                        "CodeMeaning": "First Level",
                                                        "CodingSchemeDesignator": "DCM"}}]}]}
 print(B)
+"""
