@@ -113,7 +113,12 @@ def ContentSequence(content_sequence_dict):
                     dataset.add(pydicom.DataElement((0x0040, 0xa730), "SQ", [ContentSequence(content_sequence)]))
 
     elif value_type == "NUM":
-        dataset.add(NumericValue(value))
+        if "MeasurementUnitsCodeSequence" in content_sequence_dict.keys():
+            dataset.add(MeasuredValueSequence(value, content_sequence_dict["MeasurementUnitsCodeSequence"]["CodeMeaning"],
+                                              content_sequence_dict["MeasurementUnitsCodeSequence"]["CodingSchemeDesignator"]
+                                              ))
+        else:
+            dataset.add(NumericValue(value))
     elif value_type == "PNAME":
         dataset.add(PersonName(value))
     elif value_type == "DATE":
