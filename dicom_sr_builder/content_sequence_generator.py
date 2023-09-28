@@ -1,9 +1,23 @@
-"""
-Underclass that respect the ConceptNameCodeSequence and ConceptCodeSequence
-"""
+# Copyright (C) 2023 Samuel Ouellet and Luc Beaulieu
 
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+
+# You should have received a copy of the GNU Affero General Public License
+# along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 class CodeSequence_generator:
+    """
+    Underclass that respect the ConceptNameCodeSequence and ConceptCodeSequence
+    """
+
     def __init__(self, nCodeValue=None, nCodingSchemeDesignator=None, nCodeMeaning=None):
         self.CodeValue = nCodeValue
         self.CodingSchemeDesignator = nCodingSchemeDesignator
@@ -31,12 +45,10 @@ class CodeSequence_generator:
         return dictionary
 
 
-''' 
-Wrapper use to generate the dictionary for SR type CODE
-'''
-
-
 class CODE_generator:
+    '''
+    Wrapper use to generate the dictionary for SR type CODE
+    '''
     def __init__(self, nRelationshipType=None, nConceptNameCodeSequence=None,
                  nConceptCodeSequence=None, nValue=None):
         self.ValueType = 'CODE'
@@ -98,12 +110,11 @@ class CODE_generator:
         return dictionary
 
 
-''' 
-Wrapper use to generate the dictionary for SR type CONTRAINER
-'''
-
-
 class CONTAINER_generator:
+    '''
+    Wrapper use to generate the dictionary for SR type CONTRAINER
+    '''
+
     def __init__(self, nRelationshipType=None, nValue=None,
                  nConceptNameCodeSequence=None, nContinuityOfContent=None):
         self.ValueType = 'CONTAINER'
@@ -158,12 +169,10 @@ class CONTAINER_generator:
         return dictionary
 
 
-''' 
-Wrapper use to generate the dictionary for SR type TEXT
-'''
-
-
 class TEXT_generator:
+    '''
+    Wrapper use to generate the dictionary for SR type TEXT
+    '''
     def __init__(self, nRelationshipType=None, nValue=None,
                  nConceptNameCodeSequence=None):
         self.ValueType = 'TEXT'
@@ -247,102 +256,3 @@ class NUM_generator:
             dictionary["Value"] = self.Value
 
         return dictionary
-
-
-"""
-from pprint import pprint
-
-from dicom_sr_builder.sr_builder import SRBuilder
-
-import logging
-
-import os
-import sys
-import time
-from datetime import date
-
-
-def logs_file_setup(level=logging.INFO):
-    today = date.today()
-    timestamp = str(time.time()).replace('.', '')
-    logs_dir = f"logs/logs-{today.strftime('%d-%m-%Y')}"
-    logs_file = f'{logs_dir}/{timestamp}.log'
-    os.makedirs(logs_dir, exist_ok=True)
-    logging.basicConfig(filename=logs_file, filemode='w+', level=level)
-    handler = logging.StreamHandler(sys.stdout)
-    logging.getLogger().addHandler(handler)
-
-logs_file_setup()
-
-D = CodeSequence_generator('121058', 'DCM', 'Procedure reported')
-ContentSequence_Item_1 = CODE_generator('HAS CONCEPT MOD', D,
-                                        CodeSequence_generator('P5-08000', 'SRT', 'Computed Tomography X-Ray'),
-                                        CODE_generator('HAS CONCEPT MOD',
-                                                       CodeSequence_generator('G_C0E8', 'SRT', 'Has Intent'),
-                                                       CodeSequence_generator('R-408C3', 'SRT', 'Diagnostic Intent')))
-A = ContentSequence_Item_1.BuildDictionary()
-pprint(A)
-print(SRBuilder.is_code_sequence_valid(A['ConceptCodeSequence']))
-print(SRBuilder.is_content_sequence_valid(A, False))
-
-Z = CodeSequence_generator('11', 'DCM', 'First Level')
-Y = CodeSequence_generator('1233', 'DCM', '123')
-X = TEXT_generator('They are really close', 'This is some text', Y)
-W = CONTAINER_generator('They are really close', X, Z, 'SEPERATE')
-
-V = CodeSequence_generator('1233', 'DCM', 'Test')
-U = TEXT_generator('They are really close', 'This is some text', V)
-
-T = CodeSequence_generator('11', 'DCM', 'First Level')
-S = CONTAINER_generator('They are really close', [U, W], T, 'SEPERATE')
-
-New_dict = S.BuildDictionary()
-pprint(New_dict)
-
-B = {"ValueType": "CONTAINER",
-     "ConceptNameCodeSequence": {"CodeValue": "11", "CodeMeaning": "First Level",
-                                 "CodingSchemeDesignator": "DCM"},
-     "ContinuityOfContent": "SEPERATE",
-     "Value": [{"RelationshipType": 'They are really close',
-                "ContinuityOfContent": "SEPERATE",
-                "ValueType": "CONTAINER",
-                "ConceptNameCodeSequence": {"CodeValue": "1233", "CodeMeaning": "Test",
-                                            "CodingSchemeDesignator": "DCM"},
-                'Value': [{"RelationshipType": 'They are really close',
-                           "ValueType": "CONTAINER",
-                           "ContinuityOfContent": "SEPERATE",
-                           "ConceptNameCodeSequence": {"CodeValue": "11",
-                                                       "CodeMeaning": "First Level",
-                                                       "CodingSchemeDesignator": "DCM"},
-                           "Value": [{"RelationshipType": 'They are really close',
-                                      "ValueType": "TEXT",
-                                      "ConceptNameCodeSequence": {"CodeValue": "1233",
-                                                                  "CodeMeaning": "Test",
-                                                                  "CodingSchemeDesignator": "DCM"},
-                                      'Value': "This is some text"}]},
-                          {"RelationshipType": 'They are really close',
-                           "ValueType": "CONTAINER",
-                           "ContinuityOfContent": "SEPERATE",
-                           "ConceptNameCodeSequence": {"CodeValue": "11",
-                                                       "CodeMeaning": "First Level",
-                                                       "CodingSchemeDesignator": "DCM"},
-                           "Value": [{"RelationshipType": 'They are really close',
-                                      "ValueType": "TEXT",
-                                      "ConceptNameCodeSequence": {"CodeValue": "1233",
-                                                                  "CodeMeaning": "Test",
-                                                                  "CodingSchemeDesignator": "DCM"},
-                                      'Value': "This is some text"}]},
-                          {"RelationshipType": 'They are really close',
-                           "ValueType": "CONTAINER",
-                           "ContinuityOfContent": "SEPERATE",
-                           "Value": [{"RelationshipType": 'They are really close',
-                                      "ValueType": "TEXT",
-                                      "ConceptNameCodeSequence": {"CodeValue": "1233",
-                                                                  "CodeMeaning": "123",
-                                                                  "CodingSchemeDesignator": "DCM"},
-                                      'Value': "This is some text"}],
-                           "ConceptNameCodeSequence": {"CodeValue": "11",
-                                                       "CodeMeaning": "First Level",
-                                                       "CodingSchemeDesignator": "DCM"}}]}]}
-print(B)
-"""
