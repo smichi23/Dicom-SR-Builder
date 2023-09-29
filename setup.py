@@ -13,6 +13,8 @@ setup(
         "Operating System :: OS Independent",
     ],
     license_files = ('LICENSE.txt',),
+    install_requires=['grpm-uid @ git+https://gitlab.chudequebec.ca/sam23/grpm_uid.git',
+                      'pytest==7.1.2'],
     packages=find_packages(),
     python_requires=">=3.8",
 )
