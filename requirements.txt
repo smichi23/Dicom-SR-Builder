@@ -1,4 +1,4 @@
 grpm-uid @ git+https://gitlab.chudequebec.ca/sam23/grpm_uid.git
-pydicom==2.3.0
-pytest==7.1.2
-setuptools==62.2.0
+pydicom==2.4.4
+pytest==7.4.4
+setuptools==69.0.3

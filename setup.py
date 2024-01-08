@@ -8,11 +8,11 @@ setup(
     description="Tool to easily store various information into a dicom SR",
     url="https://gitlab.chudequebec.ca/sam23/dicom-sr-builder.git",
     classifiers=[
-        "Programming Language :: Python :: 3.8",
+        "Programming Language :: Python :: 3.12",
         "License :: OSI Approved :: GNU Affero General Public License v3.0",
         "Operating System :: OS Independent",
     ],
     license_files = ('LICENSE.txt',),
     packages=find_packages(),
-    python_requires=">=3.8",
+    python_requires=">=3.12",
 )
