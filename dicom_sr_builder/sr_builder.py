@@ -279,6 +279,10 @@ class SRBuilder:
             self.dicom_sr.StudyTime = file.StudyTime
             self.dicom_sr.AccessionNumber = file.AccessionNumber
             try:
+                self.dicom_sr.SeriesDescription = file.SeriesDescription
+            except AttributeError:
+                pass
+            try:
                 self.dicom_sr.InstitutionName = file.InstitutionName
             except AttributeError:
                 pass
