@@ -122,7 +122,7 @@ def ContentSequence(content_sequence_dict):
         if "Value" in content_sequence_dict.keys():
             for content_sequence in content_sequence_dict["Value"]:
                 try:
-                    dataset.ReferencedDoseSequence += [ContentSequence(content_sequence)]
+                    dataset.ContentSequence += [ContentSequence(content_sequence)]
 
                 except AttributeError:
                     dataset.add(pydicom.DataElement((0x0040, 0xa730), "SQ", [ContentSequence(content_sequence)]))
